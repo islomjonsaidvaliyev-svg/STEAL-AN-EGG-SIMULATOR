@@ -151,9 +151,9 @@ local function buildCenter(root: Folder)
 	center.Name = "CentralHub"
 	center.Parent = root
 
-	local foundation = part(center, "CircularFoundation", Vector3.new(176, 8, 176), CFrame.new(0, -1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(21, 31, 51), Enum.Material.Concrete, Enum.PartType.Cylinder)
-	local deck = part(center, "PolishedHubFloor", Vector3.new(158, 2, 158), CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(40, 54, 76), Enum.Material.Slate, Enum.PartType.Cylinder)
-	neonTrim(center, "OuterCircularGlow", Vector3.new(180, 0.8, 180), CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.rad(90)), PALETTE.GlassBlue, 0.08)
+	local foundation = part(center, "CircularFoundation", Vector3.new(8, 176, 176), CFrame.new(0, -1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(21, 31, 51), Enum.Material.Concrete, Enum.PartType.Cylinder)
+	local deck = part(center, "PolishedHubFloor", Vector3.new(2, 158, 158), CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(40, 54, 76), Enum.Material.Slate, Enum.PartType.Cylinder)
+	neonTrim(center, "OuterCircularGlow", Vector3.new(0.8, 180, 180), CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.rad(90)), PALETTE.GlassBlue, 0.08)
 	label(deck, "STEAL AN EGG SIMULATOR", 330)
 
 	-- Radial floor markings and decorative light pylons.
@@ -252,9 +252,9 @@ local function buildWorlds(root: Folder)
 		model.Name = "World_" .. i .. "_" .. world.Name:gsub("%s+", "")
 		model.Parent = worlds
 
-		local island = part(model, "IslandTerrain", Vector3.new(112, 13, 112), CFrame.new(center + Vector3.new(0, -5, 0)), color, Enum.Material.Grass, Enum.PartType.Cylinder)
+		local island = part(model, "IslandTerrain", Vector3.new(13, 112, 112), CFrame.new(center + Vector3.new(0, -5, 0)), color, Enum.Material.Grass, Enum.PartType.Cylinder)
 		island.Orientation = Vector3.new(0, 0, 90)
-		local rim = part(model, "IslandRockRim", Vector3.new(116, 8, 116), CFrame.new(center + Vector3.new(0, -11, 0)), Color3.fromRGB(76, 83, 101), Enum.Material.Rock, Enum.PartType.Cylinder)
+		local rim = part(model, "IslandRockRim", Vector3.new(8, 116, 116), CFrame.new(center + Vector3.new(0, -11, 0)), Color3.fromRGB(76, 83, 101), Enum.Material.Rock, Enum.PartType.Cylinder)
 		rim.Orientation = Vector3.new(0, 0, 90)
 		local path = part(model, "MainPath", Vector3.new(14, 0.5, 74), CFrame.new(center + Vector3.new(0, 1.8, 5)), Color3.fromRGB(190, 176, 145), Enum.Material.Cobblestone)
 		path.CanCollide = true
