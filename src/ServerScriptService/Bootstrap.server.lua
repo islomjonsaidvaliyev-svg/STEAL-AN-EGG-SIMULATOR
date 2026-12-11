@@ -2,10 +2,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local DataStoreService = game:GetService("DataStoreService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local PlayerStore = DataStoreService:GetDataStore("StealAnEgg_PlayerData_v1")
 
 local remotes = ReplicatedStorage:FindFirstChild("SimulatorRemotes") or Instance.new("Folder")
 remotes.Name = "SimulatorRemotes"
@@ -72,7 +74,19 @@ local function setupLighting()
 	sky.MoonAngularSize = 8
 	sky.Parent = Lighting
 end
+
+local function getIntStat(player: Player, statName: string): number
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild(statName)
+	if value and value:IsA("IntValue") then
+		return math.max(0, value.Value)
+	end
+	return 0
+end
+
 local function createStats(player: Player)
+	if player:FindFirstChild("leaderstats") then return end
+
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	leaderstats.Parent = player
@@ -92,18 +106,176 @@ local function createStats(player: Player)
 	eggs.Value = Config.STARTING_EGGS
 	eggs.Parent = leaderstats
 
+	local robots = Instance.new("Folder")
+	robots.Name = "Robots"
+	robots.Parent = player
+
 	player:SetAttribute("EquippedTrail", "Default")
 	player:SetAttribute("RobotCount", 0)
+	player:SetAttribute("DataLoaded", false)
 end
 
-Players.PlayerAdded:Connect(createStats)
-for _, player in ipairs(Players:GetPlayers()) do
-	if not player:FindFirstChild("leaderstats") then
-		createStats(player)
+local function loadPlayer(player: Player)
+	createStats(player)
+	local key = "Player_" .. player.UserId
+	local loadedData
+	local success = false
+
+	for attempt = 1, 3 do
+		local ok, result = pcall(function()
+			return PlayerStore:GetAsync(key)
+		end)
+		if ok then
+			loadedData = result
+			success = true
+			break
+		end
+		warn("[PlayerData] Load attempt " .. attempt .. " failed for " .. player.UserId .. ": " .. tostring(result))
+		task.wait(attempt * 1.5)
+	end
+
+	if not player.Parent then return end
+
+	if success and typeof(loadedData) == "table" then
+		local stats = player:FindFirstChild("leaderstats")
+		if stats then
+			local coins = stats:FindFirstChild("Coins") :: IntValue
+			local speed = stats:FindFirstChild("Speed") :: IntValue
+			local eggs = stats:FindFirstChild("Eggs") :: IntValue
+			coins.Value = math.max(0, math.floor(tonumber(loadedData.Coins) or Config.STARTING_COINS))
+			speed.Value = math.max(0, math.floor(tonumber(loadedData.Speed) or Config.STARTING_SPEED))
+			eggs.Value = math.max(0, math.floor(tonumber(loadedData.Eggs) or Config.STARTING_EGGS))
+		end
+
+		local robots = player:FindFirstChild("Robots")
+		if robots and typeof(loadedData.Robots) == "table" then
+			for _, rarity in ipairs(loadedData.Robots) do
+				if typeof(rarity) == "string" and Config.ROBOT_INCOME[rarity] then
+					local robot = Instance.new("StringValue")
+					robot.Name = rarity .. " Robot"
+					robot.Value = rarity
+					robot.Parent = robots
+				end
+			end
+		end
+	elseif not success then
+		warn("[PlayerData] Using temporary session data for " .. player.UserId .. "; saving will still be attempted.")
+	end
+
+	local robots = player:FindFirstChild("Robots")
+	player:SetAttribute("RobotCount", robots and #robots:GetChildren() or 0)
+	player:SetAttribute("DataLoaded", true)
+end
+
+local function savePlayer(player: Player)
+	if player:GetAttribute("DataLoaded") ~= true then
+		warn("[PlayerData] Skip save because data did not finish loading for " .. player.UserId)
+		return
+	end
+
+	local robotsToSave = {}
+	local robots = player:FindFirstChild("Robots")
+	if robots then
+		for _, robot in ipairs(robots:GetChildren()) do
+			if robot:IsA("StringValue") and Config.ROBOT_INCOME[robot.Value] then
+				table.insert(robotsToSave, robot.Value)
+			end
+		end
+	end
+
+	local payload = {
+		Coins = getIntStat(player, "Coins"),
+		Speed = getIntStat(player, "Speed"),
+		Eggs = getIntStat(player, "Eggs"),
+		Robots = robotsToSave,
+		UpdatedAt = os.time(),
+	}
+
+	local key = "Player_" .. player.UserId
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			PlayerStore:UpdateAsync(key, function()
+				return payload
+			end)
+		end)
+		if ok then return end
+		warn("[PlayerData] Save attempt " .. attempt .. " failed for " .. player.UserId .. ": " .. tostring(err))
+		task.wait(attempt * 1.5)
 	end
 end
 
+local function assignBase(player: Player)
+	local map = workspace:FindFirstChild("SimulatorMap")
+	local bases = map and map:FindFirstChild("PlayerBases")
+	if not bases then return end
+
+	for _, base in ipairs(bases:GetChildren()) do
+		if base:IsA("Model") and (base:GetAttribute("OwnerUserId") or 0) == 0 then
+			base:SetAttribute("OwnerUserId", player.UserId)
+			player:SetAttribute("BaseName", base.Name)
+			local floor = base:FindFirstChild("BaseFloor")
+			if floor and floor:IsA("BasePart") then
+				player.RespawnLocation = nil
+				player.CharacterAdded:Connect(function(character)
+					local root = character:WaitForChild("HumanoidRootPart", 10)
+					if root and root:IsA("BasePart") then
+						root.CFrame = floor.CFrame * CFrame.new(0, 5, 0)
+					end
+				end)
+			end
+			return
+		end
+	end
+	player:SetAttribute("BaseName", "")
+end
+
+local function releaseBase(player: Player)
+	local map = workspace:FindFirstChild("SimulatorMap")
+	local bases = map and map:FindFirstChild("PlayerBases")
+	if not bases then return end
+	for _, base in ipairs(bases:GetChildren()) do
+		if base:IsA("Model") and base:GetAttribute("OwnerUserId") == player.UserId then
+			base:SetAttribute("OwnerUserId", 0)
+		end
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	assignBase(player)
+	task.spawn(loadPlayer, player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	savePlayer(player)
+	releaseBase(player)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+	assignBase(player)
+	task.spawn(loadPlayer, player)
+end
+
+game:BindToClose(function()
+	local pending = 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		pending += 1
+		task.spawn(function()
+			savePlayer(player)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + 25
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end)
+
 setupLighting()
 MapBuilder.Build()
+
+-- Players can join before the map is ready; assign their plots after it is generated.
+for _, player in ipairs(Players:GetPlayers()) do
+	assignBase(player)
+end
 
 print("[STEAL-AN-EGG-SIMULATOR] Server foundation loaded.")
