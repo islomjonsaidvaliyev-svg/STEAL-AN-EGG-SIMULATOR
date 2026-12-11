@@ -1,0 +1,41 @@
+name: Build Godot Android APK
+
+on:
+  push:
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify project files
+        run: |
+          test -f godot/project.godot
+          test -f godot/Main.tscn
+          test -f godot/game.gd
+          mkdir -p godot/build
+
+      - name: Import project resources
+        run: godot --headless --editor --path godot --quit
+
+      - name: Export Android APK
+        run: godot --headless --path godot --export-debug "Android" godot/build/STEAL_A_ROBOT.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: STEAL_A_ROBOT-Android-APK
+          path: godot/build/STEAL_A_ROBOT.apk
+          if-no-files-found: error
+          retention-days: 14
