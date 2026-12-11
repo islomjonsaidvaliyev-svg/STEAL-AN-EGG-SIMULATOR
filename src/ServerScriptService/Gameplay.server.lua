@@ -9,6 +9,7 @@ local requestHatch = remotes:WaitForChild("RequestHatch") :: RemoteEvent
 local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 
 local lastTreadmillTick: {[Player]: number} = {}
+local lastHatchTime: {[Player]: number} = {}
 local incomeClock = 0
 
 local function getStat(player: Player, name: string): IntValue?
@@ -69,9 +70,16 @@ local function setupEggs()
 end
 
 requestHatch.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (lastHatchTime[player] or 0) < 0.8 then return end
+	lastHatchTime[player] = now
 	local eggs = getStat(player, "Eggs")
 	local coins = getStat(player, "Coins")
 	if not eggs or not coins then return end
+	if player:GetAttribute("DataLoaded") ~= true then
+		notifyPlayer(player, "Your data is still loading. Please wait.")
+		return
+	end
 	if eggs.Value < 1 then
 		notifyPlayer(player, "Collect an egg before hatching.")
 		return
@@ -80,11 +88,7 @@ requestHatch.OnServerEvent:Connect(function(player)
 	eggs.Value -= 1
 	local rarity = chooseRarity()
 	local robots = player:FindFirstChild("Robots")
-	if not robots then
-		robots = Instance.new("Folder")
-		robots.Name = "Robots"
-		robots.Parent = player
-	end
+	if not robots then return end
 	local robot = Instance.new("StringValue")
 	robot.Name = rarity .. " Robot"
 	robot.Value = rarity
@@ -148,6 +152,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastTreadmillTick[player] = nil
+	lastHatchTime[player] = nil
 end)
 
 task.spawn(setupEggs)
