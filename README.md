@@ -3,7 +3,11 @@
 A Roblox egg-collection simulator starter project built with Luau and Rojo.
 
 ## Current foundation
-- Procedural, symmetrical simulator map with six player plots
+- Detailed procedural 3D simulator map with six glass-and-metal player bases
+- Floating themed world islands with terrain, trees, rocks, paths and portals
+- Neon-trimmed central hub, detailed egg conveyor, nest and arena
+- Detailed treadmill decks, rollers and seven framed speed gates
+- Future lighting, soft shadows, atmosphere, bloom and sun rays
 - Central egg conveyor, egg nest, and 1v1 arena
 - Six treadmill tiers and seven speed/trail gates
 - Ten unlockable world zones
