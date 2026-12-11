@@ -113,6 +113,7 @@ local function createStats(player: Player)
 	player:SetAttribute("EquippedTrail", "Default")
 	player:SetAttribute("RobotCount", 0)
 	player:SetAttribute("DataLoaded", false)
+	player:SetAttribute("DataSaveAllowed", false)
 end
 
 local function loadPlayer(player: Player)
@@ -159,8 +160,9 @@ local function loadPlayer(player: Player)
 			end
 		end
 	elseif not success then
-		warn("[PlayerData] Using temporary session data for " .. player.UserId .. "; saving will still be attempted.")
+		warn("[PlayerData] DataStore load failed for " .. player.UserId .. "; session uses defaults and saving is disabled to protect existing data.")
 	end
+	player:SetAttribute("DataSaveAllowed", success)
 
 	local robots = player:FindFirstChild("Robots")
 	player:SetAttribute("RobotCount", robots and #robots:GetChildren() or 0)
@@ -168,8 +170,8 @@ local function loadPlayer(player: Player)
 end
 
 local function savePlayer(player: Player)
-	if player:GetAttribute("DataLoaded") ~= true then
-		warn("[PlayerData] Skip save because data did not finish loading for " .. player.UserId)
+	if player:GetAttribute("DataLoaded") ~= true or player:GetAttribute("DataSaveAllowed") ~= true then
+		warn("[PlayerData] Skip save because data was not safely loaded for " .. player.UserId)
 		return
 	end
 
@@ -215,13 +217,16 @@ local function assignBase(player: Player)
 			player:SetAttribute("BaseName", base.Name)
 			local floor = base:FindFirstChild("BaseFloor")
 			if floor and floor:IsA("BasePart") then
-				player.RespawnLocation = nil
-				player.CharacterAdded:Connect(function(character)
+				local function moveToBase(character: Model)
 					local root = character:WaitForChild("HumanoidRootPart", 10)
 					if root and root:IsA("BasePart") then
 						root.CFrame = floor.CFrame * CFrame.new(0, 5, 0)
 					end
-				end)
+				end
+				player.CharacterAdded:Connect(moveToBase)
+				if player.Character then
+					task.spawn(moveToBase, player.Character)
+				end
 			end
 			return
 		end
