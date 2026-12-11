@@ -23,12 +23,17 @@ A Roblox egg-collection simulator starter project built with Luau and Rojo.
 2. Open this repository folder in a terminal.
 3. Run `rojo serve default.project.json`.
 4. In Roblox Studio, connect the Rojo plugin to the local server.
-5. Press Play to test the current foundation.
+5. Publish a private test experience from Roblox Studio.
+6. In **Game Settings → Security**, enable **Enable Studio Access to API Services** for that test experience.
+7. Press Play to test the current foundation.
 
 You can also copy the scripts from `src` into the matching Roblox Studio services manually.
 
 ## Important
-This is a development foundation, not a finished/published game. Test in Roblox Studio, review game balance, and configure DataStore access in a published test experience before release. Data persistence should only be tested with **Enable Studio Access to API Services** enabled in a separate test universe.
+This is a development foundation, not a finished/published game. Test in Roblox Studio, review game balance, and configure DataStore access in a published test experience before release. Player stats and hatched robot rarities are saved with DataStore. DataStore loading/saving must be tested in a published test experience with **Enable Studio Access to API Services** enabled. If a load request fails, saving is disabled for that session to avoid overwriting existing saved data.
+
+## Android play
+This is a Roblox experience, not a standalone Android application. Publish the experience to Roblox, then open it from the Roblox Android app. A Roblox experience cannot be packaged as an independent APK through this project.
 
 ## Project layout
 - `src/ReplicatedStorage/Shared` — shared configuration
